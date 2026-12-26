@@ -36,7 +36,7 @@ jobs:
             -target Terminus \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build/terminus \
+            SYMROOT=$PWD/build/terminus \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -51,7 +51,7 @@ jobs:
             -target Demo \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build/demo \
+            SYMROOT=$PWD/build/demo \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -65,7 +65,7 @@ jobs:
           for spec in "Terminus build/terminus" "Demo build/demo"; do
             set -- $spec
             name="$1"; dd="$2"
-            app=$(find "$dd/Build/Products/Release-iphoneos" -maxdepth 1 -name "$name.app" | head -1)
+            app=$(find "$dd/Release-iphoneos" -maxdepth 1 -name "$name.app" | head -1)
             test -n "$app"
             rm -rf Payload
             mkdir Payload
