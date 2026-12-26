@@ -1,0 +1,84 @@
+name: Build unsigned IPAs
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-ipa.yml'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+          ls /Applications | grep -i xcode || true
+
+      - name: Build Terminus (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Terminus.xcodeproj \
+            -target Terminus \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/terminus \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee terminus-build.log
+
+      - name: Build Demo (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project demo/Demo.xcodeproj \
+            -target Demo \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/demo \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee demo-build.log
+
+      - name: Package IPAs
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          for spec in "Terminus build/terminus" "Demo build/demo"; do
+            set -- $spec
+            name="$1"; dd="$2"
+            app=$(find "$dd/Build/Products/Release-iphoneos" -maxdepth 1 -name "$name.app" | head -1)
+            test -n "$app"
+            rm -rf Payload
+            mkdir Payload
+            cp -R "$app" Payload/
+            ditto -c -k --sequesterRsrc --keepParent Payload "out/$name-unsigned.ipa"
+            rm -rf Payload
+            ls -lh "out/$name-unsigned.ipa"
+            unzip -l "out/$name-unsigned.ipa" | head -20
+          done
+
+      - name: Upload IPAs
+        uses: actions/upload-artifact@v4
+        with:
+          name: terminus-demo-unsigned-ipas
+          path: out/*.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            terminus-build.log
+            demo-build.log
+          if-no-files-found: ignore
+          retention-days: 7
